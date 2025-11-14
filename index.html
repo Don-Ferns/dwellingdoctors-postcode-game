@@ -1,0 +1,1284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Dwelling Doctors – Postcode Puzzle (England)</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Poppins:wght@400;500&display=swap" rel="stylesheet"/>
+
+<style>
+:root{
+  --bg:#f4f5f6;
+  --panel:#ffffff;
+  --ink:#111827;
+  --muted:#6b7280;
+  --accent:#24D3C1;
+  --accentDark:#0b3d39;
+  --ok:#22c55e;
+  --warn:#f59e0b;
+  --err:#ef4444;
+  --stroke:#e5e7eb;
+}
+html,body{
+  height:100%;margin:0;
+  background:var(--bg);color:var(--ink);
+  font:14px/1.4 Poppins,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+}
+#app{height:100%;display:grid;grid-template-rows:auto 1fr}
+
+/* Header */
+header{
+  display:flex;align-items:center;gap:14px;
+  padding:10px 16px;
+  background:rgba(255,255,255,0.96);
+  backdrop-filter:blur(16px);
+  border-bottom:1px solid rgba(229,231,235,0.7);
+}
+header .logo-dot{
+  width:24px;height:24px;border-radius:999px;
+  background:radial-gradient(circle at 30% 30%, #8ff7e6, var(--accent));
+  box-shadow:0 4px 10px rgba(0,0,0,0.12);
+}
+header .title-block{display:flex;flex-direction:column;gap:2px;}
+header .title{
+  font-family:Outfit,system-ui,sans-serif;
+  font-weight:800;font-size:16px;letter-spacing:.02em;
+}
+header .subtitle{font-size:11px;color:var(--muted);}
+header .pill{
+  margin-left:8px;
+  padding:3px 10px;
+  border-radius:999px;
+  background:linear-gradient(120deg,#f3faf9,#e6f5f3);
+  border:1px solid #d7efec;
+  color:var(--accentDark);
+  font-size:11px;
+}
+header .spacer{flex:1}
+header .meta{
+  display:flex;flex-direction:column;align-items:flex-end;
+  font-size:11px;color:var(--muted);
+}
+header .meta b{color:var(--ink);font-weight:600}
+.progress-wrap{
+  margin-top:4px;
+  width:140px;height:6px;
+  border-radius:999px;
+  background:#e5e7eb;
+  overflow:hidden;
+}
+.progress-bar{
+  height:100%;width:0%;
+  background:linear-gradient(90deg,var(--accent),#7ce6d9);
+  transition:width 0.35s ease-out;
+}
+
+/* Header buttons */
+header button{
+  padding:8px 11px;
+  border-radius:999px;
+  border:1px solid rgba(148,163,184,0.5);
+  background:#f9fafb;
+  cursor:pointer;
+  font-weight:600;
+  font-size:12px;
+  color:#111827;
+}
+header button.primary{
+  background:var(--accent);
+  border-color:#bff1ec;
+  color:var(--accentDark);
+  box-shadow:0 6px 18px rgba(5,150,105,0.25);
+}
+header button:disabled{
+  opacity:0.4;cursor:default;box-shadow:none;
+}
+
+#game{position:relative}
+#map{height:100%;width:100%;background:#f8fafb}
+
+/* Start screen */
+#startScreen{
+  position:absolute;inset:0;
+  display:flex;
+  align-items:center;justify-content:center;
+  background:linear-gradient(145deg,rgba(15,23,42,0.55),rgba(15,23,42,0.2));
+  backdrop-filter:blur(12px);
+  z-index:1200;
+}
+#startCard{
+  background:rgba(255,255,255,0.98);
+  border-radius:22px;
+  border:1px solid rgba(229,231,235,0.9);
+  padding:18px 20px 16px;
+  max-width:420px;
+  box-shadow:0 24px 80px rgba(15,23,42,0.45);
+}
+#startTitle{
+  font-family:Outfit,system-ui,sans-serif;
+  font-size:20px;
+  font-weight:800;
+  margin-bottom:6px;
+}
+#startTagline{
+  font-size:12px;color:#4b5563;margin-bottom:8px;
+}
+#startList{
+  font-size:12px;color:#4b5563;margin:0 0 10px 0;padding-left:18px;
+}
+#startList li{margin-bottom:4px;}
+#startActions{
+  margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;
+}
+.start-btn{
+  padding:8px 13px;
+  border-radius:999px;
+  font-size:12px;font-weight:600;
+  cursor:pointer;border:1px solid transparent;
+}
+#btnStartGame{
+  background:var(--accent);
+  border-color:#bff1ec;
+  color:var(--accentDark);
+}
+#btnDemo{
+  background:#f9fafb;
+  border-color:#d1d5db;
+  color:#111827;
+}
+
+/* Unified timer card (Study + Place) */
+#timerCard{
+  position:absolute;
+  top:14px;left:50%;
+  transform:translateX(-50%);
+  z-index:950;
+  display:none;
+  pointer-events:none;
+}
+#timerCard .bubble{
+  background:rgba(255,255,255,0.97);
+  border-radius:999px;
+  border:1px solid rgba(229,231,235,0.85);
+  padding:6px 14px;
+  box-shadow:0 10px 24px rgba(15,23,42,0.18);
+  font-size:12px;
+  display:flex;align-items:center;gap:6px;
+}
+#timerMode{
+  font-weight:500;color:#4b5563;
+}
+#timerValue{
+  font-family:Outfit,system-ui,sans-serif;
+  font-weight:800;
+}
+
+/* Info chip */
+#roundInfo{
+  position:absolute;bottom:14px;left:14px;z-index:900;
+  background:rgba(255,255,255,0.97);
+  border-radius:16px;
+  border:1px solid rgba(229,231,235,0.9);
+  padding:8px 10px;
+  font-size:11px;
+  color:var(--muted);
+  box-shadow:0 10px 24px rgba(15,23,42,0.18);
+}
+#roundInfo b{color:var(--ink);font-weight:600}
+
+/* Labels on polygons */
+.district-label div{
+  color:#111827;
+  font-weight:700;
+  font-size:11px;
+  letter-spacing:.03em;
+}
+
+/* Draggable tags */
+#tray{
+  position:absolute;top:14px;right:14px;z-index:900;
+  display:flex;flex-direction:column;gap:8px;width:190px;
+}
+.tag{
+  user-select:none;cursor:grab;
+  background:rgba(255,255,255,0.98);
+  border-radius:999px;
+  border:1px solid rgba(229,231,235,0.9);
+  padding:7px 10px;
+  box-shadow:0 10px 25px rgba(15,23,42,0.18);
+  text-align:center;
+  font-weight:700;
+  font-family:Outfit,system-ui,sans-serif;
+  letter-spacing:.05em;
+}
+.tag.dragging{
+  opacity:0.9;transform:scale(1.04) translateY(-1px);
+  cursor:grabbing;
+}
+.tag.ok{outline:2px solid var(--ok)}
+.tag.err{outline:2px solid var(--err)}
+
+/* Submit button near tray */
+#submitBtn{
+  position:absolute;
+  top:14px;
+  right:214px; /* just left of tray */
+  z-index:900;
+  padding:7px 12px;
+  border-radius:999px;
+  border:1px solid #d1d5db;
+  background:#ffffff;
+  font-size:12px;
+  font-weight:600;
+  cursor:pointer;
+}
+#submitBtn:disabled{
+  opacity:0.4;
+  cursor:default;
+}
+
+/* “Placed” tags attached to the map */
+.placed-tag{
+  background:rgba(255,255,255,0.96);
+  border-radius:999px;
+  border:1px solid rgba(209,213,219,0.9);
+  padding:4px 9px;
+  box-shadow:0 8px 18px rgba(15,23,42,0.22);
+  font-size:11px;
+  font-weight:700;
+  font-family:Outfit,system-ui,sans-serif;
+  letter-spacing:.06em;
+}
+.placed-tag.correct{
+  outline:2px solid var(--ok);
+}
+.placed-tag.wrong{
+  outline:2px solid var(--err);
+  opacity:0.88;
+}
+
+/* Toast */
+#toast{
+  position:absolute;bottom:14px;right:14px;z-index:900;
+  background:rgba(255,255,255,0.98);
+  border-radius:16px;
+  border:1px solid rgba(229,231,235,0.9);
+  padding:10px 13px;
+  box-shadow:0 12px 30px rgba(15,23,42,0.2);
+  font-size:12px;
+}
+#toast .line{display:flex;align-items:center;gap:8px}
+#toast .dot{width:10px;height:10px;border-radius:50%}
+
+/* Summary / Medal modal */
+#summaryModal{
+  position:absolute;inset:0;
+  display:none;
+  align-items:center;justify-content:center;
+  background:rgba(15,23,42,0.35);
+  backdrop-filter:blur(8px);
+  z-index:1000;
+}
+#summaryContent{
+  background:rgba(255,255,255,0.98);
+  border-radius:18px;
+  border:1px solid rgba(229,231,235,0.9);
+  padding:16px 18px 14px;
+  min-width:260px;max-width:340px;
+  box-shadow:0 20px 60px rgba(15,23,42,0.35);
+  font-size:13px;
+}
+#summaryTitle{
+  font-family:Outfit,system-ui,sans-serif;
+  font-size:16px;font-weight:800;
+  margin-bottom:6px;
+}
+#summaryBody{font-size:12px;color:#4b5563;margin-bottom:10px;}
+.summaryRow{margin-top:4px;}
+.medalTag{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:3px 9px;
+  border-radius:999px;
+  font-size:11px;
+  border:1px solid rgba(209,213,219,0.9);
+  background:linear-gradient(120deg,#f9fafb,#eef2ff);
+}
+.medalDot{
+  width:11px;height:11px;border-radius:999px;
+}
+.medalDot.bronze{background:radial-gradient(circle at 30% 30%,#fcd34d,#b45309);}
+.medalDot.silver{background:radial-gradient(circle at 30% 30%,#e5e7eb,#6b7280);}
+.medalDot.gold{background:radial-gradient(circle at 30% 30%,#facc15,#b45309);}
+.medalDot.platinum{background:radial-gradient(circle at 30% 30%,#e5e7eb,#4b5563);}
+#summaryContinue{
+  margin-top:10px;
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:7px 13px;
+  border-radius:999px;
+  border:1px solid #bff1ec;
+  background:var(--accent);
+  color:var(--accentDark);
+  font-size:12px;font-weight:600;
+  cursor:pointer;
+}
+#summaryContinue:disabled{
+  opacity:0.5;cursor:default;
+}
+
+/* Platinum end screen text tweak */
+#summaryTitle.platinum{color:#111827;}
+
+/* Leaflet tweaks */
+.leaflet-container{font-family:Poppins,system-ui,sans-serif;}
+.leaflet-tooltip.district-label{background:transparent;border:none;box-shadow:none;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo-dot"></div>
+    <div class="title-block">
+      <div class="title">Dwelling Doctors Postcode Puzzle</div>
+      <div class="subtitle">Breaking the Mould · England postcode districts</div>
+    </div>
+    <span class="pill">Study · Drag · Master the map</span>
+    <div class="spacer"></div>
+    <div class="meta">
+      <div>Level <b id="levelLabel">1</b> · Round <b id="roundNo">1</b></div>
+      <div>Score <b id="scoreNum">0</b> · Medal <b id="medalLabel">—</b></div>
+      <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+    </div>
+    <button id="startBtn" class="primary">Start Game</button>
+    <button id="nextBtn" style="display:none">Next Round</button>
+  </header>
+
+  <div id="game">
+    <div id="map"></div>
+
+    <!-- Start screen -->
+    <div id="startScreen">
+      <div id="startCard">
+        <div id="startTitle">Dwelling Doctors Postcode Challenge</div>
+        <div id="startTagline">
+          Learn England’s postcode districts the way a top scheduler would – fast, accurate and under time pressure.
+        </div>
+        <ul id="startList">
+          <li>Study the postcode shapes before the labels fade.</li>
+          <li>Drag each code into the district you think it belongs.</li>
+          <li>Hit <b>Submit answers</b> to see which are right and wrong.</li>
+          <li>Beat the clock, unlock Bronze, Silver, Gold and Platinum medals.</li>
+          <li>Every 10 levels you’ll see a summary of your time, accuracy, and regions covered.</li>
+        </ul>
+        <div style="font-size:11px;color:#6b7280;margin-bottom:8px;">
+          Start with a guided demo to see how it works, or jump straight into Level 1 if you’re feeling confident.
+        </div>
+        <div id="startActions">
+          <button id="btnStartGame" class="start-btn">Start Level 1</button>
+          <button id="btnDemo" class="start-btn">Play Demo Round</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unified timer -->
+    <div id="timerCard">
+      <div class="bubble">
+        <span id="timerMode">Study</span>
+        <span id="timerValue">15</span>s
+      </div>
+    </div>
+
+    <!-- Submit button -->
+    <button id="submitBtn" disabled style="display:none;">Submit answers</button>
+
+    <div id="tray"></div>
+    <div id="toast" style="display:none"></div>
+    <div id="roundInfo" style="display:none"></div>
+
+    <!-- Summary / Medal modal -->
+    <div id="summaryModal">
+      <div id="summaryContent">
+        <div id="summaryTitle">Session Summary</div>
+        <div id="summaryBody"></div>
+        <div id="summaryStats"></div>
+        <button id="summaryContinue">Continue</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@turf/turf/turf.min.js"></script>
+<script>
+/* ==================== CONFIG / LEVEL ENGINE ==================== */
+
+/* England-only postcode areas */
+const REGIONS = [
+ "B","BA","BH","BL","BN","BR","BS",
+ "CB","CM","CO","CR","CT","CV","CW",
+ "DA","DE","DH","DL","DN","DT","DY",
+ "E","EC","EN","EX",
+ "FY",
+ "GL","GU",
+ "HA","HD","HG","HP","HR","HU","HX",
+ "IG","IP",
+ "KT",
+ "L","LA","LE","LN","LS","LU",
+ "M","ME","MK",
+ "N","NE","NG","NN","NR","NW",
+ "OL","OX",
+ "PE","PL","PO","PR",
+ "RG","RH","RM",
+ "S","SE","SG","SK","SL","SM","SN","SO","SP","SR","SS","ST","SW",
+ "TA","TF","TN","TQ","TR","TS","TW",
+ "UB",
+ "W","WA","WC","WD","WF","WN","WR","WS","WV",
+ "YO"
+];
+
+const MAX_DISTRICTS = 25;
+const SESSION_ROUNDS_TARGET = 100; // for progress bar
+const MAX_LEVEL = 100;
+
+/* Demo config */
+const DEMO_CONFIG = {
+  studyTime: 20,
+  answerTime: 40,
+  hideRatio: 0.15,
+  tags: 2
+};
+
+/* Encouragement / feedback */
+const POSITIVE_MESSAGES = [
+  "Nice placement! 🎯",
+  "Spot on – you’ve got the postcode eye.",
+  "Beautiful drop. Jony Ive would approve.",
+  "You’re mapping like a pro.",
+  "Another postcode mastered 💪"
+];
+const ENCOURAGE_MESSAGES = [
+  "So close – one more try!",
+  "Almost there, refine your aim.",
+  "Good instinct – just a touch off.",
+  "Keep going, you’re learning the shapes.",
+  "Missed that one – but you’ve got this."
+];
+const TIMEUP_MESSAGES = [
+  "Time’s up – new region, fresh start.",
+  "Clock ran out, but your mapping muscles are growing.",
+  "No worries – next round, new chance."
+];
+
+/* Level → config mapping, per final rules */
+function getLevelConfig(level){
+  let studyTime, answerTime, hideRatio, tags;
+
+  if (level <= 30) {
+    // Study 15s, place 30s, 3 tags, 15% hidden
+    studyTime = 15;
+    answerTime = 30;
+    hideRatio = 0.15;
+    tags = 3;
+  } else if (level <= 60) {
+    // Study 10s, place 25s, 5 tags, 40% hidden
+    studyTime = 10;
+    answerTime = 25;
+    hideRatio = 0.40;
+    tags = 5;
+  } else if (level <= 90) {
+    // Study 5s, place 20s, 10 tags, 75% hidden
+    studyTime = 5;
+    answerTime = 20;
+    hideRatio = 0.75;
+    tags = 10;
+  } else {
+    // 90–100+: Study 10s, place 15s, 10 tags, 100% hidden
+    studyTime = 10;
+    answerTime = 15;
+    hideRatio = 1.0;
+    tags = 10;
+  }
+
+  return { studyTime, answerTime, hideRatio, tags };
+}
+
+/* Medal logic */
+function medalForLevel(level){
+  if(level >= 100) return "Platinum";
+  if(level >= 90) return "Gold";
+  if(level >= 60) return "Silver";
+  if(level >= 30) return "Bronze";
+  return "—";
+}
+function medalClass(medal){
+  if(medal === "Bronze") return "bronze";
+  if(medal === "Silver") return "silver";
+  if(medal === "Gold") return "gold";
+  if(medal === "Platinum") return "platinum";
+  return "";
+}
+
+/* ==================== STATE ==================== */
+let map = L.map('map', { zoomControl:true, minZoom:4, maxZoom:13, zoomSnap:0.25 })
+           .setView([53.7,-1.5], 6.2);
+
+const districtsLayer = L.layerGroup().addTo(map);
+let features = [];
+let centroids = new Map();
+let labels = [];         // [{ tooltip, code }]
+let placedMarkers = new Map(); // key: tagCode -> marker with _districtCode, _targetCode
+let currentRegion = null;
+
+let currentLevel = 1;
+let currentRound = 1;
+let score = 0;
+let currentConfig = getLevelConfig(currentLevel);
+
+let roundTargets = [];
+let placedCodes = new Set();
+let studyTimer = null;
+let answerTimer = null;
+let answerPhaseActive = false;
+let roundSubmitted = false;
+
+/* Demo mode flag */
+let demoMode = false;
+
+/* Accuracy / session stats */
+let sessionStartTime = Date.now();
+let attemptsTotal = 0;
+let correctTotal = 0;
+
+let blockStartLevel = 1;
+let blockStartTime = Date.now();
+let blockAttempts = 0;
+let blockCorrect = 0;
+let blockRegions = new Set();
+
+/* Medal state */
+let currentMedal = "—";
+
+/* DOM refs */
+const startBtn = document.getElementById('startBtn');
+const nextBtn = document.getElementById('nextBtn');
+const levelLabel = document.getElementById('levelLabel');
+const roundNoEl = document.getElementById('roundNo');
+const scoreEl = document.getElementById('scoreNum');
+const medalLabelEl = document.getElementById('medalLabel');
+const tray = document.getElementById('tray');
+const toast = document.getElementById('toast');
+const roundInfo = document.getElementById('roundInfo');
+const progressBar = document.getElementById('progressBar');
+const timerCard = document.getElementById('timerCard');
+const timerModeEl = document.getElementById('timerMode');
+const timerValueEl = document.getElementById('timerValue');
+
+const summaryModal = document.getElementById('summaryModal');
+const summaryTitle = document.getElementById('summaryTitle');
+const summaryBody = document.getElementById('summaryBody');
+const summaryStats = document.getElementById('summaryStats');
+const summaryContinue = document.getElementById('summaryContinue');
+
+const startScreen = document.getElementById('startScreen');
+const btnStartGame = document.getElementById('btnStartGame');
+const btnDemo = document.getElementById('btnDemo');
+const submitBtn = document.getElementById('submitBtn');
+
+/* ==================== AUDIO (Web Audio – no files) ==================== */
+let audioCtx = null;
+function getAudioCtx(){
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playTone(freq, duration, type="sine", gain=0.2){
+  try{
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    g.gain.value = gain;
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + duration/1000);
+  }catch(e){}
+}
+function playChime(){
+  playTone(880,120,"sine",0.25);
+  setTimeout(()=> playTone(1320,120,"sine",0.2),90);
+}
+function playWhoosh(){
+  try{
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(220, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(660, ctx.currentTime + 0.25);
+    g.gain.setValueAtTime(0.15, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(g);g.connect(ctx.destination);
+    osc.start();osc.stop(ctx.currentTime+0.3);
+  }catch(e){}
+}
+function playThump(){
+  playTone(120,140,"square",0.25);
+}
+function playGong(){
+  playTone(440,260,"sine",0.25);
+  setTimeout(()=> playTone(330,240,"sine",0.18),140);
+}
+
+/* ==================== HELPERS ==================== */
+function randChoice(arr){ return arr[Math.floor(Math.random()*arr.length)] || arr[0]; }
+
+function showToast(lines){
+  toast.style.display='block';
+  toast.innerHTML = lines.map(l =>
+    `<div class="line"><span class="dot" style="background:${l.color}"></span>${l.text}</div>`
+  ).join('');
+  setTimeout(()=> toast.style.display='none', 2500);
+}
+
+function updateRoundInfo(){
+  if(demoMode){
+    roundInfo.style.display='block';
+    const cfg = currentConfig;
+    roundInfo.innerHTML = `
+      <b>Demo round</b> – Learn how the game works.<br/>
+      Study <b>${cfg.studyTime}s</b> · Place <b>${cfg.answerTime}s</b> · Tags <b>${cfg.tags}</b>
+    `;
+    return;
+  }
+
+  if(!currentRegion){ roundInfo.style.display='none'; return; }
+  roundInfo.style.display='block';
+  const cfg = currentConfig;
+  roundInfo.innerHTML = `
+    Level <b>${currentLevel}</b> in region <b>${currentRegion}</b><br/>
+    Study <b>${cfg.studyTime}s</b> · Place <b>${cfg.answerTime}s</b> · Tags <b>${cfg.tags}</b>
+  `;
+}
+
+function updateProgress(){
+  const progress = Math.min(currentLevel / SESSION_ROUNDS_TARGET, 1);
+  progressBar.style.width = (progress*100).toFixed(0) + "%";
+}
+
+function formatDuration(ms){
+  const totalSec = Math.round(ms/1000);
+  const min = Math.floor(totalSec/60);
+  const sec = totalSec%60;
+  return `${min}m ${sec}s`;
+}
+
+/* Find district under a given latlng */
+function findDistrictCodeAtLatLng(latlng){
+  const pt = turf.point([latlng.lng, latlng.lat]);
+  for(const f of features){
+    const name = (f.properties && (f.properties.name || f.properties.code)) || "UNK";
+    if(turf.booleanPointInPolygon(pt, f)) return name;
+  }
+  return null;
+}
+
+/* ==================== LOAD REGION ==================== */
+async function loadRegion(code){
+  currentRegion = code;
+  features = [];
+  centroids.clear();
+  labels.forEach(t=> map.removeLayer(t.tooltip));
+  labels = [];
+  placedMarkers.forEach(m => map.removeLayer(m));
+  placedMarkers.clear();
+  districtsLayer.clearLayers();
+
+  const url = "https://raw.githubusercontent.com/missinglink/uk-postcode-polygons/master/geojson/" + encodeURIComponent(code) + ".geojson";
+  const resp = await fetch(url);
+  if(!resp.ok) throw new Error("Failed to load " + code);
+  const gj = await resp.json();
+  const subset = gj.features.slice(0, MAX_DISTRICTS);
+  features = subset;
+
+  const bounds = L.latLngBounds();
+  subset.forEach(f=>{
+    const name = (f.properties && (f.properties.name || f.properties.code)) || "UNK";
+    const layer = L.geoJSON(f, {
+      style: { color:"#d1d5db", weight:0.9, opacity:0.9, fillOpacity:0.03 }
+    }).addTo(districtsLayer);
+
+    const c = turf.centerOfMass(f);
+    const latlng = [c.geometry.coordinates[1], c.geometry.coordinates[0]];
+    centroids.set(name, latlng);
+
+    const tt = L.tooltip({
+      permanent:true, direction:'center', className:'district-label'
+    }).setContent(`<div>${name}</div>`).setLatLng(latlng);
+    tt._code = name;
+    tt.addTo(map);
+    labels.push({ tooltip: tt, code: name });
+
+    if(layer.getBounds) bounds.extend(layer.getBounds());
+  });
+  if(bounds.isValid()) map.fitBounds(bounds.pad(0.08));
+}
+
+function pickRandomRegion(){
+  const idx = Math.floor(Math.random()*REGIONS.length);
+  return REGIONS[idx];
+}
+
+/* ==================== ROUND SETUP ==================== */
+function pickTargetsForRound(){
+  const cfg = currentConfig;
+  const codes = features.map(f => (f.properties && (f.properties.name || f.properties.code)) || "UNK");
+  const shuffled = codes.slice().sort(()=>Math.random()-0.5);
+  const tagCount = Math.min(cfg.tags, codes.length);
+  roundTargets = shuffled.slice(0, tagCount);
+}
+
+/* Hide labels based on ratio, always hiding at least target codes */
+function applyHideStrategy(){
+  const cfg = currentConfig;
+  const hideSet = new Set(roundTargets);
+
+  if(cfg.hideRatio > 0 && cfg.hideRatio < 1){
+    const codes = features.map(f => (f.properties && (f.properties.name || f.properties.code)) || "UNK");
+    const shuffled = codes.slice().sort(()=>Math.random()-0.5);
+    const targetHideCount = Math.round(codes.length * cfg.hideRatio);
+    for(const c of shuffled){
+      if(hideSet.size >= targetHideCount) break;
+      hideSet.add(c);
+    }
+  } else if(cfg.hideRatio >= 1){
+    const codes = features.map(f => (f.properties && (f.properties.name || f.properties.code)) || "UNK");
+    codes.forEach(c => hideSet.add(c));
+  }
+
+  labels.forEach(obj=>{
+    if(hideSet.has(obj.code)){
+      map.removeLayer(obj.tooltip);
+    }
+  });
+
+  districtsLayer.eachLayer(l=>{
+    if(l.setStyle){
+      l.setStyle({ color:"#cbd5f5", weight:0.8, opacity:0.7, fillOpacity:0.02 });
+    }
+  });
+}
+
+/* ==================== TIMERS (UNIFIED CARD) ==================== */
+function showTimer(mode, value){
+  timerModeEl.textContent = mode;
+  timerValueEl.textContent = value;
+  timerCard.style.display = 'block';
+}
+function hideTimer(){
+  timerCard.style.display = 'none';
+}
+
+function startStudyPhase(){
+  const cfg = currentConfig;
+  let t = cfg.studyTime;
+  showTimer("Study", t);
+  if(studyTimer) clearInterval(studyTimer);
+  studyTimer = setInterval(()=>{
+    t--;
+    showTimer("Study", t);
+    if(t<=0){
+      clearInterval(studyTimer);
+      beginDragPhase();
+    }
+  }, 1000);
+}
+
+function startAnswerTimer(){
+  const cfg = currentConfig;
+  let t = cfg.answerTime;
+  showTimer("Place", t);
+  answerPhaseActive = true;
+  if(answerTimer) clearInterval(answerTimer);
+  answerTimer = setInterval(()=>{
+    t--;
+    showTimer("Place", t);
+    if(t<=0){
+      clearInterval(answerTimer);
+      answerPhaseActive = false;
+      hideTimer();
+      handleTimeUp();
+    }
+  },1000);
+}
+
+function stopAnswerTimer(){
+  if(answerTimer){
+    clearInterval(answerTimer);
+    answerTimer = null;
+  }
+  answerPhaseActive = false;
+  hideTimer();
+}
+
+/* ==================== DRAG PHASE ==================== */
+function beginDragPhase(){
+  placedCodes.clear();
+  roundSubmitted = false;
+  pickTargetsForRound();
+  applyHideStrategy();
+  makeTags();
+  updateRoundInfo();
+  nextBtn.style.display = 'none';
+  submitBtn.style.display = 'inline-block';
+  submitBtn.disabled = false;
+  startAnswerTimer();
+}
+
+function makeTags(){
+  tray.innerHTML = '';
+  const shuffled = roundTargets.slice().sort(()=>Math.random()-0.5);
+  shuffled.forEach(code=>{
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.textContent = code;
+    tag.dataset.code = code; // target code
+    tray.appendChild(tag);
+    enableDrag(tag);
+  });
+}
+
+function enableDrag(el){
+  let dragging = false, ox = 0, oy = 0;
+
+  el.addEventListener('pointerdown', (e)=>{
+    if(!answerPhaseActive || roundSubmitted) return;
+    dragging = true;
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('dragging');
+    const rect = el.getBoundingClientRect();
+    ox = e.clientX - rect.left;
+    oy = e.clientY - rect.top;
+  });
+
+  el.addEventListener('pointermove', (e)=>{
+    if(!dragging) return;
+    const x = e.clientX - ox;
+    const y = e.clientY - oy;
+    el.style.position = 'fixed';
+    el.style.left = x + 'px';
+    el.style.top  = y + 'px';
+  });
+
+  el.addEventListener('pointerup', (e)=>{
+    if(!dragging) return;
+    dragging = false;
+    el.releasePointerCapture(e.pointerId);
+    el.classList.remove('dragging');
+
+    if(!answerPhaseActive || roundSubmitted){
+      resetTag(el);
+      return;
+    }
+
+    const mapRect = document.getElementById('map').getBoundingClientRect();
+    const cx = e.clientX;
+    const cy = e.clientY;
+    if(cx < mapRect.left || cx > mapRect.right || cy < mapRect.top || cy > mapRect.bottom){
+      // dropped off-map – just reset
+      resetTag(el);
+      return;
+    }
+
+    const px = cx - mapRect.left;
+    const py = cy - mapRect.top;
+    const ll = map.containerPointToLatLng(L.point(px, py));
+
+    // Find which district they dropped onto
+    const districtCode = findDistrictCodeAtLatLng(ll);
+    if(!districtCode){
+      // Encourage dropping onto a district
+      resetTag(el);
+      showToast([{color:'var(--warn)', text:'Try dropping the postcode inside one of the districts.'}]);
+      return;
+    }
+
+    const tagCode = el.dataset.code;
+    const centroid = centroids.get(districtCode);
+    if(centroid){
+      // Update / create marker for this tag's chosen district
+      if(placedMarkers.has(tagCode)){
+        map.removeLayer(placedMarkers.get(tagCode));
+      }
+      const marker = L.marker(centroid, {
+        icon: L.divIcon({
+          className:'placed-tag',
+          html: tagCode,
+          iconSize:null
+        })
+      }).addTo(map);
+      marker._targetCode = tagCode;
+      marker._districtCode = districtCode;
+      placedMarkers.set(tagCode, marker);
+    }
+
+    // Snap tag back into tray but mark as "used"
+    resetTag(el);
+    el.style.opacity = 0.85;
+  });
+}
+
+function resetTag(el){
+  el.style.position = '';
+  el.style.left = '';
+  el.style.top = '';
+}
+
+/* When answer timer hits zero */
+function handleTimeUp(){
+  playThump();
+  answerPhaseActive = false;
+  submitRound(true);
+}
+
+/* ==================== SUBMIT / EVALUATION ==================== */
+function submitRound(autoTriggered){
+  if(roundSubmitted) return;
+  roundSubmitted = true;
+  stopAnswerTimer();
+  answerPhaseActive = false;
+  hideTimer();
+  submitBtn.disabled = true;
+
+  const total = roundTargets.length;
+  let correct = 0;
+
+  roundTargets.forEach(code=>{
+    const marker = placedMarkers.get(code);
+    if(marker){
+      const isCorrect = marker._districtCode === code;
+      if(isCorrect) correct++;
+      const el = marker.getElement();
+      if(el){
+        el.classList.add(isCorrect ? 'correct' : 'wrong');
+      }
+    }
+  });
+
+  if(!demoMode){
+    attemptsTotal += total;
+    correctTotal += correct;
+    score += correct;
+    scoreEl.textContent = String(score);
+    blockAttempts += total;
+    blockCorrect += correct;
+  }
+
+  const ratio = total ? correct / total : 0;
+  let msg;
+  if(ratio === 1){
+    msg = "Perfect round – every postcode in the right place.";
+  }else if(ratio >= 0.7){
+    msg = "Strong round – you’re close to mastery.";
+  }else if(ratio > 0){
+    msg = "Good effort – every attempt is building your map memory.";
+  }else{
+    msg = autoTriggered
+      ? "Time’s up – new region, new chance on the next level."
+      : "Tough round – fresh map, fresh start next time.";
+  }
+
+  showToast([
+    {color:'var(--accent)', text:`You placed ${correct} of ${total} correctly.`},
+    {color: ratio >= 0.7 ? 'var(--ok)' : 'var(--warn)', text: msg}
+  ]);
+
+  const success = (correct === total);
+
+  if(demoMode){
+    showDemoSummary();
+  }else{
+    onRoundFinished(success);
+  }
+}
+
+/* ==================== DEMO SUMMARY ==================== */
+function showDemoSummary(){
+  playGong();
+  summaryTitle.textContent = "Demo complete";
+  summaryTitle.classList.remove("platinum");
+  summaryBody.innerHTML = `
+    You’ve completed the guided demo round.<br/>
+    You’ve seen how to study shapes, place codes, and then submit to check your accuracy.
+  `;
+  summaryStats.innerHTML = `
+    <div class="summaryRow">Next up: <b>Level 1</b> with 3 codes and generous time.</div>
+    <div class="summaryRow">Your training medal journey starts now – Bronze, Silver, Gold, then Platinum.</div>
+  `;
+  summaryContinue.textContent = "Start Level 1";
+  summaryModal.style.display = "flex";
+
+  summaryContinue.onclick = ()=>{
+    summaryModal.style.display = "none";
+    demoMode = false;
+
+    // Reset stats for the real run
+    currentRound = 1;
+    currentLevel = 1;
+    score = 0;
+    scoreEl.textContent = "0";
+    attemptsTotal = 0;
+    correctTotal = 0;
+    sessionStartTime = Date.now();
+    blockStartLevel = 1;
+    blockStartTime = sessionStartTime;
+    blockAttempts = 0;
+    blockCorrect = 0;
+    blockRegions = new Set();
+    currentMedal = "—";
+    medalLabelEl.textContent = currentMedal;
+
+    startRound();
+  };
+}
+
+/* ==================== ROUND FINISH + BLOCK SUMMARY ==================== */
+function onRoundFinished(success){
+  if(demoMode){
+    // Already handled in submitRound
+    return;
+  }
+
+  blockRegions.add(currentRegion);
+
+  const reachedMedal = medalForLevel(currentLevel);
+  if(reachedMedal !== currentMedal){
+    currentMedal = reachedMedal;
+    medalLabelEl.textContent = currentMedal;
+    if(currentMedal !== "—"){
+      playGong();
+      showToast([{ color:'var(--accent)', text:`${currentMedal} Medal unlocked!` }]);
+    }
+  }
+
+  if(currentLevel % 10 === 0 || currentLevel >= MAX_LEVEL){
+    showBlockSummary();
+  }else{
+    nextBtn.style.display = 'inline-block';
+  }
+}
+
+/* Block summary every 10 levels (and end-game) */
+function showBlockSummary(){
+  playGong();
+  const endTime = Date.now();
+  const blockDur = endTime - blockStartTime;
+  const acc = blockAttempts ? Math.round((blockCorrect / blockAttempts) * 100) : 0;
+  const regionsCount = blockRegions.size;
+
+  const from = blockStartLevel;
+  const to = currentLevel;
+
+  let tier = 1;
+  if(to > 60) tier = 3;
+  else if(to > 30) tier = 2;
+
+  const medal = medalForLevel(currentLevel);
+  const medalCls = medalClass(medal);
+
+  if(currentLevel >= MAX_LEVEL){
+    summaryTitle.textContent = "Platinum Mapper – Challenge Complete";
+    summaryTitle.classList.add("platinum");
+    summaryBody.innerHTML = `
+      You reached <b>Level ${currentLevel}</b> and completed the Dwelling Doctors Postcode Challenge.<br/>
+      You are awarded the <b>Platinum Mapper Medal</b>. Replay to refine your accuracy and time.
+    `;
+    summaryStats.innerHTML = `
+      <div class="summaryRow">Session duration: <b>${formatDuration(endTime - sessionStartTime)}</b></div>
+      <div class="summaryRow">Overall accuracy: <b>${correctTotal}/${attemptsTotal}</b> (${attemptsTotal ? Math.round(correctTotal*100/attemptsTotal) : 0}%)</div>
+      <div class="summaryRow">Regions visited: <b>${regionsCount}</b></div>
+      <div class="summaryRow" style="margin-top:6px;">
+        <span class="medalTag">
+          <span class="medalDot platinum"></span>
+          <span>Platinum Mapper</span>
+        </span>
+      </div>
+    `;
+    summaryContinue.textContent = "Play Again (from Level 1)";
+  }else{
+    summaryTitle.textContent = `Levels ${from}–${to} complete`;
+    summaryTitle.classList.remove("platinum");
+    summaryBody.innerHTML = `
+      You’ve cleared Levels <b>${from}</b> to <b>${to}</b> in Dwelling Doctors Postcode Puzzle.<br/>
+      You’ve unlocked Level <b>${tier}</b> in <b>${regionsCount}</b> regions – replay to improve your time.
+    `;
+    summaryStats.innerHTML = `
+      <div class="summaryRow">Block duration: <b>${formatDuration(blockDur)}</b></div>
+      <div class="summaryRow">Accuracy this block: <b>${blockCorrect}/${blockAttempts}</b> (${blockAttempts ? Math.round(blockCorrect*100/blockAttempts) : 0}%)</div>
+      <div class="summaryRow">Regions visited this block: <b>${regionsCount}</b></div>
+      <div class="summaryRow" style="margin-top:6px;">
+        <span class="medalTag">
+          <span class="medalDot ${medalCls}"></span>
+          <span>${medal === "—" ? "No medal yet – keep going" : medal + " progress"}</span>
+        </span>
+      </div>
+    `;
+    summaryContinue.textContent = "Continue";
+  }
+
+  summaryModal.style.display = "flex";
+  nextBtn.style.display = "none";
+
+  summaryContinue.onclick = ()=>{
+    summaryModal.style.display = "none";
+    if(currentLevel >= MAX_LEVEL){
+      // Reset game
+      currentRound = 1;
+      currentLevel = 1;
+      score = 0;
+      attemptsTotal = 0;
+      correctTotal = 0;
+      sessionStartTime = Date.now();
+      currentMedal = "—";
+      medalLabelEl.textContent = currentMedal;
+    }else{
+      currentRound++;
+      currentLevel = currentRound;
+    }
+    blockStartLevel = currentLevel;
+    blockStartTime = Date.now();
+    blockAttempts = 0;
+    blockCorrect = 0;
+    blockRegions = new Set();
+
+    roundNoEl.textContent = currentRound;
+    startRound();
+  };
+}
+
+/* ==================== ROUND CONTROL ==================== */
+async function startRound(){
+  startBtn.disabled = true;
+  nextBtn.style.display = 'none';
+  submitBtn.style.display = 'none';
+  submitBtn.disabled = true;
+  tray.innerHTML = '';
+  placedCodes.clear();
+  roundTargets = [];
+  roundSubmitted = false;
+  stopAnswerTimer();
+  hideTimer();
+
+  demoMode = false; // main game mode
+  currentLevel = currentRound;
+  currentConfig = getLevelConfig(currentLevel);
+
+  // For new blocks (1–10, 11–20, etc.), reset block stats
+  if((currentLevel - 1) % 10 === 0){
+    blockStartLevel = currentLevel;
+    blockStartTime = Date.now();
+    blockAttempts = 0;
+    blockCorrect = 0;
+    blockRegions = new Set();
+  }
+
+  const region = pickRandomRegion();
+  try{
+    await loadRegion(region);
+  }catch(e){
+    console.error(e);
+    alert('Failed to load region ' + region);
+    startBtn.disabled = false;
+    return;
+  }
+  currentRegion = region;
+  levelLabel.textContent = currentLevel;
+  roundNoEl.textContent = currentRound;
+  updateRoundInfo();
+  updateProgress();
+
+  playWhoosh();
+  startStudyPhase();
+}
+
+/* ==================== DEMO ROUND ==================== */
+async function startDemoRound(){
+  demoMode = true;
+  currentConfig = DEMO_CONFIG;
+  tray.innerHTML = '';
+  placedCodes.clear();
+  roundTargets = [];
+  roundSubmitted = false;
+  stopAnswerTimer();
+  hideTimer();
+  submitBtn.style.display = 'none';
+  submitBtn.disabled = true;
+
+  try{
+    await loadRegion("CM"); // demo region
+  }catch(e){
+    console.error(e);
+    alert('Failed to load demo region CM');
+    return;
+  }
+  updateRoundInfo();
+  playWhoosh();
+  showToast([{color:'var(--accent)', text:'Demo: Study the shapes, place the codes, then submit to check yourself.'}]);
+  startStudyPhase();
+}
+
+/* ==================== BUTTONS / START SCREEN ==================== */
+startBtn.addEventListener('click', ()=>{
+  // acts like "Start Level 1" after initial screen
+  if(startScreen.style.display !== "none"){
+    startScreen.style.display = "none";
+  }
+  // reset full session if starting fresh
+  currentRound = 1;
+  currentLevel = 1;
+  score = 0;
+  scoreEl.textContent = "0";
+  attemptsTotal = 0;
+  correctTotal = 0;
+  sessionStartTime = Date.now();
+  blockStartLevel = 1;
+  blockStartTime = sessionStartTime;
+  blockAttempts = 0;
+  blockCorrect = 0;
+  blockRegions = new Set();
+  currentMedal = "—";
+  medalLabelEl.textContent = currentMedal;
+  startRound();
+});
+
+btnStartGame.addEventListener('click', ()=>{
+  startScreen.style.display = "none";
+  // same behaviour as pressing header Start for the first time
+  startBtn.click();
+});
+
+btnDemo.addEventListener('click', ()=>{
+  startScreen.style.display = "none";
+  startDemoRound();
+});
+
+nextBtn.addEventListener('click', ()=>{
+  currentRound++;
+  roundNoEl.textContent = currentRound;
+  startRound();
+});
+
+submitBtn.addEventListener('click', ()=>{
+  if(answerPhaseActive && !roundSubmitted){
+    submitRound(false);
+  }
+});
+
+/* Initial info + progress */
+roundInfo.textContent = 'Tap “Start Level 1” or play the demo to begin.';
+roundInfo.style.display = 'block';
+updateProgress();
+</script>
+</body>
+</html>
